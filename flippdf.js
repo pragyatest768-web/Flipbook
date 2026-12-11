@@ -30,6 +30,7 @@
         pdfjsSrc: BASE + 'pdf.js',        // PDF.js 4+ is an ES module and is loaded with import(); classic builds (window.pdfjsLib) still work
         workerSrc: BASE + 'pdf.worker.min.js',                  // default: pdf.worker.min.mjs (PDF.js 4+) or pdf.worker.min.js (older). Set it if your worker file has another name.
         soundSrc: BASE + 'flip-sound.mp3',
+        cssSrc: BASE + 'flippdf.css',
         viewerUrl: BASE + 'viewer.html',   // page used for mode: 'window'
         windowName: 'flippdf',
         // PDFs from the SAME site are always allowed. Add other origins here, e.g. ['https://cdn.example.com']
@@ -1442,7 +1443,16 @@
        Public API
        ================================================================= */
     const FlipPDF = {
-        config(c) { Object.assign(CONFIG, c || {}); return FlipPDF; },
+        config(c) {
+            // ignore prototype-polluting keys; merge the translate settings instead of replacing them
+            Object.keys(c || {}).forEach((k) => {
+                if (BAD_KEYS.indexOf(k) !== -1) return;
+                if (k === 'translate' && c[k] && typeof c[k] === 'object') {
+                    Object.keys(c[k]).forEach((j) => { if (BAD_KEYS.indexOf(j) === -1) CONFIG.translate[j] = c[k][j]; });
+                } else CONFIG[k] = c[k];
+            });
+            return FlipPDF;
+        },
         defaults: DEFAULTS,
 
         /** Set options once for every book (nested `menu` is merged, not replaced). */
@@ -1473,7 +1483,7 @@
                 const url = CONFIG.viewerUrl + '?src=' + encodeURIComponent(absUrl(src)) + '&o=' + encodeURIComponent(JSON.stringify(plain));
                 const w = window.open(url, CONFIG.windowName,
                     `width=${screen.availWidth},height=${screen.availHeight},left=0,top=0,resizable=yes,scrollbars=no`);
-                if (w) { try { w.focus(); } catch (e) { /* ignore */ } return null; }
+                if (w) { try { w.opener = null; w.focus(); } catch (e) { /* ignore */ } return null; }
                 console.warn('FlipPDF: popup blocked, opening in a modal instead.');
                 opts.mode = 'modal';
             }
